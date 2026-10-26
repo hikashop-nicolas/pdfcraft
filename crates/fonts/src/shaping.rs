@@ -32,6 +32,8 @@ pub enum ShapedScript {
     /// ([`crate::document_latin_fonts`]), which every build has: for the ones WinAnsiEncoding
     /// lacks, beside the standard font that draws the rest.
     Latin,
+    /// Japanese and Chinese characters (and kana, and what else the face has), in the Japanese craft-fonts face.
+    Cjk,
 }
 
 impl ShapedScript {
@@ -41,6 +43,7 @@ impl ShapedScript {
             Self::Hebrew => crate::document_hebrew_font(false),
             Self::Thai => crate::document_thai_font(),
             Self::Latin => crate::document_latin_fonts(false).into_iter().next(),
+            Self::Cjk => crate::document_japanese_font_for_style(false, false),
         }
     }
 }
@@ -50,11 +53,13 @@ fn face(script: ShapedScript) -> Option<&'static (FontRef<'static>, ShaperData)>
     static HEBREW: OnceLock<Option<(FontRef<'static>, ShaperData)>> = OnceLock::new();
     static THAI: OnceLock<Option<(FontRef<'static>, ShaperData)>> = OnceLock::new();
     static LATIN: OnceLock<Option<(FontRef<'static>, ShaperData)>> = OnceLock::new();
+    static CJK: OnceLock<Option<(FontRef<'static>, ShaperData)>> = OnceLock::new();
     let cache = match script {
         ShapedScript::Arabic => &FACE,
         ShapedScript::Hebrew => &HEBREW,
         ShapedScript::Thai => &THAI,
         ShapedScript::Latin => &LATIN,
+        ShapedScript::Cjk => &CJK,
     };
     cache
         .get_or_init(|| {
@@ -103,6 +108,11 @@ pub fn latin_has(c: char) -> bool {
     face(ShapedScript::Latin).is_some_and(|(font, _)| font.charmap().map(c).is_some_and(|g| g.to_u32() != 0))
 }
 
+/// Whether the Japanese craft-fonts face has a glyph for `c` (false without the face).
+pub fn cjk_has(c: char) -> bool {
+    face(ShapedScript::Cjk).is_some_and(|(font, _)| font.charmap().map(c).is_some_and(|g| g.to_u32() != 0))
+}
+
 /// Shape a left-to-right run of Latin, Greek or Cyrillic `text` with the bundled Inter face,
 /// accents and other marks kept with their letter. [`GlyphError::Missing`] when the face lacks a
 /// character.
@@ -130,6 +140,11 @@ fn latin_run(text: &str) -> LatinRun {
         .unwrap_or(LatinRun::Latin)
 }
 
+/// Shape a run of Japanese or Chinese text with the Japanese craft-fonts face, one cluster per character.
+pub fn shape_cjk(text: &str) -> Result<Vec<ShapedCluster>, GlyphError> {
+    shape_script(text, false, ShapedScript::Cjk)
+}
+
 fn shape_script(text: &str, rtl: bool, kind: ShapedScript) -> Result<Vec<ShapedCluster>, GlyphError> {
     let (font, data) = face(kind).ok_or(GlyphError::NoFont)?;
     let shaper = data.shaper(font).build();
@@ -137,19 +152,24 @@ fn shape_script(text: &str, rtl: bool, kind: ShapedScript) -> Result<Vec<ShapedC
     let mut buffer = UnicodeBuffer::new();
     buffer.push_str(text);
     buffer.set_direction(if rtl { Direction::RightToLeft } else { Direction::LeftToRight });
-    buffer.set_script(match kind {
-        ShapedScript::Arabic => script::ARABIC,
-        ShapedScript::Hebrew => script::HEBREW,
-        ShapedScript::Thai => script::THAI,
-        ShapedScript::Latin => match latin_run(text) {
-            LatinRun::Greek => script::GREEK,
-            LatinRun::Cyrillic => script::CYRILLIC,
-            LatinRun::Latin => script::LATIN,
-        },
-    });
+    match kind {
+        // Mixed scripts in one run: let the shaper read them off the text.
+        ShapedScript::Cjk => buffer.guess_segment_properties(),
+        _ => buffer.set_script(match kind {
+            ShapedScript::Arabic => script::ARABIC,
+            ShapedScript::Hebrew => script::HEBREW,
+            ShapedScript::Thai => script::THAI,
+            ShapedScript::Latin => match latin_run(text) {
+                LatinRun::Greek => script::GREEK,
+                LatinRun::Cyrillic => script::CYRILLIC,
+                LatinRun::Latin => script::LATIN,
+            },
+            ShapedScript::Cjk => script::HAN,
+        }),
+    }
     // Preserve the historical Arabic per-character mapping; Hebrew, Thai and Latin marks stay with their base.
     buffer.set_cluster_level(match kind {
-        ShapedScript::Arabic => BufferClusterLevel::Characters,
+        ShapedScript::Arabic | ShapedScript::Cjk => BufferClusterLevel::Characters,
         ShapedScript::Hebrew | ShapedScript::Thai | ShapedScript::Latin => BufferClusterLevel::MonotoneGraphemes,
     });
     let shaped = shaper.shape(buffer, ShapeOptions::new());
