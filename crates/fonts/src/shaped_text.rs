@@ -461,6 +461,7 @@ fn type3_font(clusters: &[&ShapedCluster], outlines: &HashMap<(ShapedScript, u32
                 ShapedScript::Thai => "Thai",
                 ShapedScript::Latin => "Inter",
                 ShapedScript::Cjk => "CJK",
+                ShapedScript::Hans => "Hans",
             },
             |f| f.family,
         ),
