@@ -98,7 +98,9 @@ fn manifest(dir: &std::path::Path, manifest: &std::path::Path, wasm: bool, stric
         // Arabic interface faces are small, so the web build keeps them too. Telugu faces too, for
         // the Telugu interface; the Hebrew ones (small), for Hebrew text and Edit text on the web;
         // and Devanagari, for the Hindi interface (one small face).
-        let web_face = (family == "BIZ UDPGothic" && style == "Regular") || ["Arab", "Telu", "Hebr", "Thai", "Deva"].into_iter().any(has);
+        // A Simplified Chinese face that fits the CJK cap (a subset, say) is wanted by Edit text and Add text on the web.
+        let small_hans = cjk && has("Hans");
+        let web_face = small_hans || (family == "BIZ UDPGothic" && style == "Regular") || ["Arab", "Telu", "Hebr", "Thai", "Deva"].into_iter().any(has);
         if wasm && !web_face {
             continue;
         }
