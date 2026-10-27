@@ -100,7 +100,9 @@ fn manifest(dir: &std::path::Path, manifest: &std::path::Path, wasm: bool, stric
         // and Devanagari, for the Hindi interface (one small face).
         // A Simplified Chinese face that fits the CJK cap (a subset, say) is wanted by Edit text and Add text on the web.
         let small_hans = cjk && has("Hans");
-        let web_face = small_hans || (family == "BIZ UDPGothic" && style == "Regular") || ["Arab", "Telu", "Hebr", "Thai", "Deva"].into_iter().any(has);
+        // And a Korean one, for Hangul in the same two features.
+        let small_hang = cjk && has("Hang");
+        let web_face = small_hans || small_hang || (family == "BIZ UDPGothic" && style == "Regular") || ["Arab", "Telu", "Hebr", "Thai", "Deva"].into_iter().any(has);
         if wasm && !web_face {
             continue;
         }
