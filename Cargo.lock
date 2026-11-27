@@ -6363,6 +6363,7 @@ dependencies = [
  "pdfcraft-render",
  "proptest",
  "sha2 0.11.1",
+ "skrifa 0.44.0",
  "thiserror 2.0.21",
  "unicode-bidi",
 ]
@@ -6760,7 +6761,7 @@ dependencies = [
 
 [[package]]
 name = "pdfcraft-wasm"
-version = "0.21.1"
+version = "0.23.1"
 dependencies = [
  "image",
  "js-sys",
