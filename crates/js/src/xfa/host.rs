@@ -174,6 +174,8 @@ pub(crate) struct XHost {
     /// A hash of the form's structure (each node's SOM and kind): the engine a session keeps serves the next script while it is
     /// the same, the objects it built pointing at the same nodes.
     pub(crate) shape: u64,
+    /// Choice lists whose entries a list method changed: the run's copy only, noted on the console.
+    pub(crate) lists_changed: std::collections::BTreeSet<usize>,
 }
 
 /// See [`XHost::shape`].
@@ -244,6 +246,7 @@ impl XHost {
             objects: Vec::new(),
             loaded_bytes: 0,
             shape,
+            lists_changed: std::collections::BTreeSet::new(),
         }
     }
 
@@ -359,6 +362,18 @@ impl XHost {
         } else if self.room(line.len()) {
             self.console.push(line);
         }
+    }
+
+    /// The console line saying list changes stay in the run (the page and the saved file keep the template's lists).
+    pub(crate) fn lists_note(&self) -> Option<String> {
+        let first = self.nodes.get(*self.lists_changed.first()?).map_or("", |n| &*n.som);
+        let more = match self.lists_changed.len().saturating_sub(1) {
+            0 => String::new(),
+            n => format!(" and {n} more"),
+        };
+        Some(format!(
+            "the script changed the entries of the choice list {first}{more} for this run only: the page and the saved file keep the template's entries"
+        ))
     }
 
     /// What the limits left out.
