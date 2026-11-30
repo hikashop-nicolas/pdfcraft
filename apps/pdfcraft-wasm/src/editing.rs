@@ -889,8 +889,10 @@ mod tests {
         assert!(program.len() * 4 < INTER.len(), "subset: {} bytes", program.len());
         assert!(pdfcraft_fonts::embedding::covers(program, "ther"));
         let reopened = Document::open(&saved, None, || 0).expect("reopens");
+        // A wrapped row in another family is a paragraph of its own (upstream #3539).
         let blocks: Vec<Value> = serde_json::from_str(&reopened.text_blocks_json(0).expect("blocks")).expect("json");
-        assert_eq!(blocks[0]["text"].as_str().expect("text").replace('\n', " ").trim_end(), "Hello there");
+        let text: Vec<&str> = blocks.iter().filter_map(|b| b["text"].as_str()).map(str::trim_end).collect();
+        assert_eq!(text.join(" ").replace('\n', " "), "Hello there");
     }
 
     /// Every Type 0 font of a saved file: base name and program.
