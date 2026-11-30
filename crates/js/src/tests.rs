@@ -1036,6 +1036,64 @@ mod xfa_model {
         assert_eq!(o.result.as_deref(), Some(",undefined,0"), "{o:?}");
     }
 
+    /// `resolveNode` reaches a repeated subform's instance manager by `_name`, from a node, through a path and from `xfa`, as
+    /// `table._row` does; a name with no instances there is `null`.
+    #[test]
+    fn resolve_node_reaches_an_instance_manager_by_its_underscore_name() {
+        let o = go(
+            "table.resolveNode('_row').count + ',' + page1.resolveNode('table._row').count + ',' + xfa.resolveNode('form1.page1.table._row').count \
+             + ',' + table.resolveNode('_qty') + ',' + this.resolveNode('_nothing')",
+            "form1[0].page1[0].total[0]",
+            "calculate",
+        );
+        assert_eq!(o.result.as_deref(), Some("2,2,2,null,null"), "{o:?}");
+        // a bare `_row` from a field in a row: the nearest container holding rows, as a bare name is looked up
+        let o = go("this.resolveNode('_row').count", "form1[0].page1[0].table[0].row[0].what[0]", "calculate");
+        assert_eq!(o.result.as_deref(), Some("2"), "{o:?}");
+        // the expression splits before its last step: `form1.._row` searches under `form1`, and a dot in an index is no step
+        let o = go(
+            "xfa.resolveNode('form1.._row').count + ',' + xfa.resolveNode('form1..table[0]._row').count + ',' + xfa.resolveNode('form1.._row[0.5]')",
+            "form1[0].page1[0].total[0]",
+            "calculate",
+        );
+        assert_eq!(o.result.as_deref(), Some("2,2,null"), "{o:?}");
+        // a manager is one object: `[0]` (the omitted index) reaches it, any other index nothing
+        let o = go(
+            "xfa.resolveNode('form1.page1.table._row[0]').count + ',' + xfa.resolveNode('form1.page1.table._row[ 0 ]').count + ',' \
+             + xfa.resolveNode('form1.page1.table._row[1]') + ',' + xfa.resolveNode('form1.page1.table._row[*]')",
+            "form1[0].page1[0].total[0]",
+            "calculate",
+        );
+        assert_eq!(o.result.as_deref(), Some("2,2,null,null"), "{o:?}");
+        // a field named `row` before the rows does not hide them
+        let mut f = form();
+        if let Some(table) = f.children.first_mut().and_then(|p| p.children.iter_mut().find(|c| c.name == "table")) {
+            table.children.insert(
+                0,
+                XfaNode { name: "row".into(), som: "form1[0].page1[0].table[0].row[0]".into(), kind: Some(XfaKind::Field), ..Default::default() },
+            );
+        }
+        let ev = XfaEvent { activity: "calculate".into(), target: "form1[0].page1[0].total[0]".into(), ..Default::default() };
+        let o = run_xfa("page1.table.resolveNode('_row') !== null", &ev, &XfaDoc::default(), &f, Limits::default());
+        assert_eq!(o.result.as_deref(), Some("true"), "{o:?}");
+        // `row[*]._item`: the first row that holds an `item`, here the second
+        let mut f = form();
+        let table = f.children.first_mut().and_then(|p| p.children.iter_mut().find(|c| c.name == "table"));
+        if let Some(row) = table.and_then(|t| t.children.get_mut(1)) {
+            row.children.push(XfaNode {
+                name: "item".into(),
+                som: "form1[0].page1[0].table[0].row[1].item[0]".into(),
+                kind: Some(XfaKind::Subform),
+                repeatable: true,
+                occur_max: None,
+                ..Default::default()
+            });
+        }
+        let ev = XfaEvent { activity: "calculate".into(), target: "form1[0].page1[0].total[0]".into(), ..Default::default() };
+        let o = run_xfa("page1.resolveNode('table.row[*]._item').count", &ev, &XfaDoc::default(), &f, Limits::default());
+        assert_eq!(o.result.as_deref(), Some("1"), "{o:?}");
+    }
+
     /// A calculate script finds its siblings by name and yields its last expression, and a
     /// value it sets comes back as an effect.
     /// A real child named `variables` is found by `resolveNode`, not taken for the subform's script variables.
