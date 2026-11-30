@@ -277,8 +277,11 @@ fn write(doc: &mut Document, page: usize, c: &Content, obj: Option<ObjRef>) -> R
         added.set(b"Rect".to_vec(), arr(&rect));
     }
     // The item's face is its embedded font, read back from there.
-    let face_font =
-        drawn.resources.get(b"Font").and_then(Object::as_dict).and_then(|f| f.iter().find(|(k, _)| k.starts_with(b"PCArFace")).map(|(_, v)| v.clone()));
+    let face_font = drawn
+        .resources
+        .get(b"Font")
+        .and_then(Object::as_dict)
+        .and_then(|f| f.iter().find(|(k, _)| k.starts_with(b"PCArFace")).map(|(_, v)| v.clone()));
     if let Some(font) = face_font {
         added.set(b"Face".to_vec(), font);
     }

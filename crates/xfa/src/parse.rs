@@ -6,9 +6,9 @@ use base64::Engine;
 
 use crate::XfaError;
 use crate::model::{
-    Access, Anchor, ArcShape, Area, Border, Caption, ChoiceList, Color, Common, Corner, Draw, Edge, ExclGroup, Field, FillKind, FontSpec, HAlign, Hatch,
-    Layout, Margin, Node, Occur, PageArea, PageRole, PageSet, ParaSpec, Paragraph, Placement, Presence, Prop, Props, Rect, RichText, Run, Script,
-    ScriptObject, Side, Stroke, Subform, Template, Traversal, Ui, VAlign, Value,
+    Access, Anchor, ArcShape, Area, Border, Caption, ChoiceList, Color, Common, Corner, Draw, Edge, ExclGroup, Field, FillKind, FontSpec, HAlign,
+    Hatch, Layout, Margin, Node, Occur, PageArea, PageRole, PageSet, ParaSpec, Paragraph, Placement, Presence, Prop, Props, Rect, RichText, Run,
+    Script, ScriptObject, Side, Stroke, Subform, Template, Traversal, Ui, VAlign, Value,
 };
 use crate::validation_rules::{Test, is_override};
 

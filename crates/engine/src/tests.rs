@@ -8655,7 +8655,8 @@ fn a_dynamic_xfa_form_whose_data_has_a_bare_ampersand_is_still_laid_out() {
     // one XDP stream, or an array of packets in which the datasets one is named
     let stream = match &*packets {
         pdfcraft_cos::Object::Array(items) => {
-            let at = (0..items.len()).step_by(2).find(|&i| items[i].as_string().is_some_and(|s| s.to_text() == "datasets")).expect("a datasets packet");
+            let at =
+                (0..items.len()).step_by(2).find(|&i| items[i].as_string().is_some_and(|s| s.to_text() == "datasets")).expect("a datasets packet");
             cos.resolve(&items[at + 1])
         }
         _ => packets.clone(),

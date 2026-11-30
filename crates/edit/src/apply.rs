@@ -5,8 +5,8 @@ use super::marks::{
     shrink_matrix,
 };
 use super::place::{
-    END, Isolation, add_page_fonts, add_page_resources, add_resources, begin, check, check_on_top, contents, free_font_name, isolation, page_fonts, page_list, place,
-    place_inside_wrapper, stream_tag, undrawable, wrapper_role,
+    END, Isolation, add_page_fonts, add_page_resources, add_resources, begin, check, check_on_top, contents, free_font_name, isolation, page_fonts,
+    page_list, place, place_inside_wrapper, stream_tag, undrawable, wrapper_role,
 };
 use super::{Dict, Document, EditError, Object, added, backdrop, helvetica_width};
 
