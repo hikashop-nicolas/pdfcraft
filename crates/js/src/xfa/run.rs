@@ -136,7 +136,7 @@ pub(crate) fn run_here(
     limits: Limits,
     started: &dyn Fn(),
 ) -> XfaOutcome {
-    run_here_with(script, Reach { objects: Vec::new(), reuse, session: 0 }, event, doc, form, limits, started)
+    run_here_with(script, Reach { objects: Vec::new(), reuse, session: 0, boxes: Default::default() }, event, doc, form, limits, started)
 }
 
 /// What a script reaches beyond its own source: the script objects it can call, whether it may start from the form copy the
@@ -145,6 +145,8 @@ pub(crate) struct Reach {
     pub(crate) objects: Vec<super::objects::ScriptObjectCode>,
     pub(crate) reuse: bool,
     pub(crate) session: u64,
+    /// Where the form's objects were laid out, which `xfa.layout` answers from (empty when the caller didn't lay the form out).
+    pub(crate) boxes: Arc<Vec<super::model::XfaBox>>,
 }
 
 /// [`run_here`] with the script objects the script can reach, each compiled when the script first uses it. They are part of
@@ -158,7 +160,7 @@ pub(crate) fn run_here_with(
     limits: Limits,
     started: &dyn Fn(),
 ) -> XfaOutcome {
-    let Reach { objects, reuse, session } = reach;
+    let Reach { objects, reuse, session, boxes } = reach;
     warm_up();
     // A script that names a script object it reaches runs on the engine the session keeps while the form keeps its structure:
     // the objects an earlier script built are there, with their state (as Acrobat builds them once for the form), and none is
@@ -168,6 +170,7 @@ pub(crate) fn run_here_with(
     let (root, preset) = form;
     let mut host_state = XHost::new(root, reuse, &event.target, doc);
     host_state.preset(preset);
+    host_state.boxes = boxes;
     host_state.answers = event.answers.clone();
     host_state.objects = if keep { objects } else { Vec::new() };
     let current = host_state.current;

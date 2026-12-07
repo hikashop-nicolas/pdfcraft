@@ -185,6 +185,8 @@ pub(crate) struct XHost {
     pub(crate) shape: u64,
     /// Choice lists whose entries a list method changed: the run's copy only, noted on the console.
     pub(crate) lists_changed: std::collections::BTreeSet<usize>,
+    /// Where the form's objects were laid out, for `xfa.layout` (empty when the caller didn't lay the form out).
+    pub(crate) boxes: Arc<Vec<super::model::XfaBox>>,
 }
 
 /// See [`XHost::shape`].
@@ -260,6 +262,7 @@ impl XHost {
             failed_objects: std::collections::HashMap::new(),
             shape,
             lists_changed: std::collections::BTreeSet::new(),
+            boxes: Default::default(),
         }
     }
 
