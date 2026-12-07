@@ -88,14 +88,12 @@ pub(crate) fn mark_line(
     let top = y + 0.95 * size;
     let t =
         AddedText { rect: [x, top - size * 1.2, x + 1.0e6, top], text: text.to_string(), size, color, face: face.cloned(), ..AddedText::default() };
-    let base = t.family.base_font(false, false);
-    let mut font = Dict::new();
-    font.set(b"Type".to_vec(), Object::name("Font"));
-    font.set(b"Subtype".to_vec(), Object::name("Type1"));
-    font.set(b"BaseFont".to_vec(), Object::name(base));
-    font.set(b"Encoding".to_vec(), Object::name("WinAnsiEncoding"));
+    // the Latin runs take the name `draw_laid_shaped` gives them: a page font that differs keeps its own
+    let name = font_name(doc, &t, taken);
     let mut fonts = Dict::new();
-    fonts.set(font_name(base).into_bytes(), Object::Dict(font));
+    if !taken.contains(name.as_bytes()) {
+        fonts.set(name.into_bytes(), Object::Dict(standard_font(&t)));
+    }
     let mut out = Vec::new();
     draw_shaped(doc, &t, taken, &mut fonts, &mut out)?;
     Ok((out, fonts))

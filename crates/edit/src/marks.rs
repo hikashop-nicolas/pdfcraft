@@ -299,6 +299,7 @@ impl HeaderFooter {
                 margins: numbers(doc, d.get(b"Margins")?)?,
                 start_number: read(doc, d.get(b"Start")?, |v| u32::try_from(v.as_int()?).ok())?,
                 shrink: flag(b"Shrink")?,
+                face: None,
             };
             let sane = hf.check().is_ok() && hf.color.iter().all(|c| (0.0..=1.0).contains(c));
             sane.then_some(hf)
