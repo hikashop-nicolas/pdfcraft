@@ -9292,10 +9292,13 @@ fn added_cyrillic_greek_and_polish_text_uses_the_bundled_face() {
     let res = reopened.resolve(p.dict.get(b"Resources").unwrap());
     let fonts = reopened.resolve(res.as_dict().unwrap().get(b"Font").unwrap()).as_dict().unwrap().clone();
     let mut mapped = String::new();
-    for (_, v) in fonts.iter().filter(|(k, _)| k.starts_with(b"PCAr")) {
+    // the embedded Inter face draws it, as upstream does for Greek and Cyrillic (#9078)
+    assert!(fonts.iter().any(|(k, _)| k.starts_with(b"PCFull")), "{:?}", fonts.iter().map(|(k, _)| String::from_utf8_lossy(k)).collect::<Vec<_>>());
+    for (_, v) in fonts.iter() {
         let f = reopened.resolve(v).as_dict().unwrap().clone();
-        assert_eq!(f.name(b"Subtype"), Some(&b"Type3"[..]));
-        mapped += &String::from_utf8_lossy(&stream_bytes(&reopened, f.get(b"ToUnicode").unwrap()).unwrap());
+        if let Some(map) = f.get(b"ToUnicode") {
+            mapped += &String::from_utf8_lossy(&stream_bytes(&reopened, map).unwrap());
+        }
     }
     for letter in ["041F", "0440", "0395", "03BB", "0141"] {
         assert!(mapped.contains(&format!("<{letter}>")), "{letter} in {mapped}");
