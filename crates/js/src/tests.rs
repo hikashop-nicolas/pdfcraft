@@ -2633,8 +2633,8 @@ mod session {
         let lib = [object("lib", Some("form1[0]"), "var n = 0; function add() { return ++n; }")];
         let run = |session: u64| {
             let sc = script("lib.add()", false, "form1[0].page1[0].total[0]", "calculate");
-            let reach = crate::xfa::Reach { objects: lib.to_vec(), reuse: true, session };
-            let o = crate::xfa::run_here_with(&sc.source, reach, &sc.event, &XfaDoc::default(), sc.root, sc.limits, &|| {});
+            let reach = crate::xfa::Reach { objects: lib.to_vec(), reuse: true, session, boxes: Default::default() };
+            let o = crate::xfa::run_here_with(&sc.source, reach, &sc.event, &XfaDoc::default(), (sc.root, &sc.props), sc.limits, &|| {});
             o.error.map_or(o.result.unwrap_or_default(), |e| e)
         };
         let (a, b) = (u64::MAX - 1, u64::MAX - 2);
