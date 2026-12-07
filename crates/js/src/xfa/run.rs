@@ -234,10 +234,12 @@ pub(crate) fn run_here_with(
         let h = h.into_inner();
         *loaded_bytes = h.loaded_bytes;
         out.notes = h.notes();
+        let lists = h.lists_note();
         out.effects = h.effects;
         out.console = h.console;
         out.messages = h.messages;
         *failed_objects = h.failed_objects;
+        out.console.extend(lists);
     }
     clip_result(&mut out);
     // A script that froze the global object leaves nothing the next one can set up in: that one gets an engine of its own.
