@@ -541,8 +541,8 @@ pub(super) fn draw(doc: &mut Document, c: &Content, view: [f64; 6], taken: &Dict
             if t.text.chars().any(is_thai)
                 || face_or_new(is_arabic, pdfcraft_fonts::document_arabic_font().is_some())
                 || face_or_new(is_hebrew, pdfcraft_fonts::document_hebrew_font(false).is_some())
-                // Greek and Cyrillic alone take the embedded Inter face below; CJK takes the glyph faces
-                || t.text.chars().any(|c| fallback_script(c) == Some(ShapedScript::Cjk))
+                // Greek and Cyrillic alone take the embedded Inter face below; CJK and Hangul take the glyph faces
+                || t.text.chars().any(|c| fallback_script(c).is_some_and(|s| s != ShapedScript::Latin))
                 || t.face.is_some()
             {
                 draw_shaped(doc, t, taken, &mut fonts, &mut out)?;
