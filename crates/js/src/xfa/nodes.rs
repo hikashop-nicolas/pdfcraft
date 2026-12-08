@@ -259,6 +259,12 @@ pub(crate) fn instance_place(h: &XHost, i: usize) -> usize {
     n.parent.and_then(|p| instances(h, p, &n.name).iter().position(|&k| k == i)).unwrap_or(n.index)
 }
 
+/// The first live subform child of node `parent` named `name`, without collecting the others as [`instances`] does;
+/// a field of that name before it is passed over.
+fn first_subform(h: &XHost, parent: usize, name: &str) -> Option<usize> {
+    h.nodes.get(parent)?.children.iter().copied().find(|&c| h.nodes.get(c).is_some_and(|n| !n.gone && &*n.name == name && n.kind == XfaKind::Subform))
+}
+
 /// Resolve a SOM expression from node `from`: `$`, `$form`, `$record`, `$host`, `xfa.form…`,
 /// `parent`, `..name` (descendant search), `name[n]`, `name[*]`, `_name`. A name is looked for
 /// in the SOM scope of the node before it ([`scoped`]), so through unnamed subforms and areas.
@@ -691,6 +697,78 @@ pub(super) fn noop(_: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsVa
     Ok(JsValue::undefined())
 }
 
+/// SOM expression `expr` split before its last step: the steps above it (`None` for a single step), the last step, and
+/// whether that step searches descendants (`a..b`). A dot inside an index (`[...]`) does not split.
+fn last_step(expr: &str) -> (Option<&str>, &str, bool) {
+    let mut depth = 0usize;
+    let mut cut = None;
+    for (i, c) in expr.char_indices() {
+        match c {
+            '[' => depth += 1,
+            ']' => depth = depth.saturating_sub(1),
+            '.' if depth == 0 => cut = Some(i),
+            _ => {}
+        }
+    }
+    let Some(i) = cut else { return (None, expr, false) };
+    let (above, last) = (expr.get(..i).unwrap_or(""), expr.get(i + 1..).unwrap_or(""));
+    match above.strip_suffix('.') {
+        Some(a) => (Some(a), last, true),
+        None => (Some(above), last, false),
+    }
+}
+
+/// The subform name in the last step of `_row` or `_row[0]`: a manager is one object, so `[0]` (the omitted index) is the
+/// only index that reaches it; any other index, `[*]` included, reaches nothing.
+fn manager_name(step: &str) -> Option<&str> {
+    let name = match step.split_once('[') {
+        Some((name, index)) => (index.strip_suffix(']')?.trim() == "0").then_some(name.trim_end())?,
+        None => step,
+    };
+    (!name.is_empty()).then_some(name)
+}
+
+/// `resolveNode("table._row")`: the instance manager of the subform the last step names after `_` (the SOM instance manager shortcut), when the
+/// rest of the expression reaches a node holding instances of it (with no rest, the nearest container that does); `null`
+/// otherwise.
+fn manager_by_som(ctx: &mut Context, from: usize, expr: &str) -> JsResult<JsValue> {
+    let (parent, last, descend) = last_step(expr.trim());
+    let Some(name) = last.strip_prefix('_').and_then(manager_name) else { return Ok(JsValue::null()) };
+    let at = {
+        let h = host(ctx)?.borrow();
+        // The first node the rest of the expression reaches that holds instances of `name` (`row[*]._item`); with no
+        // rest, the node itself or the nearest container of it, as a bare name is looked up.
+        let candidates: Vec<usize> = match parent {
+            Some(p) => resolve_som(&h, from, p),
+            None => {
+                let mut up = vec![from];
+                let mut at = h.nodes.get(from).and_then(|n| n.parent);
+                while let Some(p) = at
+                    && up.len() <= MAX_DEPTH
+                {
+                    up.push(p);
+                    at = h.nodes.get(p).and_then(|n| n.parent);
+                }
+                up
+            }
+        };
+        // only subforms have instance managers
+        let subform = |i: usize| h.nodes.get(i).is_some_and(|n| n.kind == XfaKind::Subform);
+        if descend {
+            // `form1.._row`: the parent of the first `row` subform under a node reached
+            candidates
+                .into_iter()
+                .find_map(|p| descendants_named(&h, p, name, 0).into_iter().find(|&i| subform(i)).and_then(|i| h.nodes.get(i).and_then(|n| n.parent)))
+        } else {
+            candidates.into_iter().find(|&p| first_subform(&h, p, name).is_some())
+        }
+    };
+    match at {
+        Some(p) => instance_manager(ctx, p, name),
+        None => Ok(JsValue::null()),
+    }
+}
+
 /// `resolveNode(som)` / `resolveNodes(som)` bound to node `from`.
 pub(super) fn resolver(ctx: &mut Context, from: usize, many: bool) -> JsResult<JsValue> {
     let key = ObjectInitializer::new(ctx)
@@ -731,6 +809,7 @@ pub(super) fn resolver(ctx: &mut Context, from: usize, many: bool) -> JsResult<J
             Some(i) => node_object(ctx, *i),
             // through a real `variables` child the path stays among nodes
             None if real_variables => Ok(JsValue::null()),
+            None if expr.trim().rsplit('.').next().is_some_and(|l| l.starts_with('_')) => manager_by_som(ctx, from, &expr),
             None => object_by_som(ctx, from, &expr),
         }
     }
