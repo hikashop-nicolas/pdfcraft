@@ -1776,7 +1776,6 @@ dependencies = [
 [[package]]
 name = "craft-image-codecs"
 version = "0.1.0"
-source = "git+https://github.com/storytold/craft-libs?rev=9888a585552d872ec94734daf064f96a0a25c41e#9888a585552d872ec94734daf064f96a0a25c41e"
 dependencies = [
  "craft-dds",
  "craft-jpeg",
@@ -6763,6 +6762,7 @@ dependencies = [
 name = "pdfcraft-wasm"
 version = "0.23.1"
 dependencies = [
+ "craft-image-codecs",
  "image",
  "js-sys",
  "pdfcraft-cos",
