@@ -227,3 +227,7 @@ vello_common = { path = "vendor/vello_common" }
 vello_cpu = { path = "vendor/vello_cpu" }
 
 # END port-kit framework patch
+
+# Omnitext carry: craft-image-codecs with a `slim` feature for the wasm build (vendor/README.md).
+[patch."https://github.com/storytold/craft-libs"]
+craft-image-codecs = { path = "vendor/craft-image-codecs" }

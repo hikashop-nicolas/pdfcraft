@@ -16,6 +16,14 @@ Review upstream changes before replacing the snapshot and run the lifecycle and 
 | [LICENSE-MIT](edit-session/LICENSE-MIT) | `665a942f9317a358930b470ad522a22a58ff6c346db0395463ec84dd3e19d775` |
 | [LICENSE-APACHE](edit-session/LICENSE-APACHE) | `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
 
+## craft-image-codecs (Omnitext carry)
+
+`craft-image-codecs/` is the crate from [storytold/craft-libs](https://github.com/storytold/craft-libs/tree/3d597d241e1480be136940bfa5b5ec39f19d73ee/crates/image-codecs) at the revision the workspace pins, with `src/`, `NOTICE` and `README.md` unchanged except for a `slim` feature.
+The root `[patch."https://github.com/storytold/craft-libs"]` entry points every user at this copy; only `pdfcraft-wasm` turns `slim` on, so native builds behave as before.
+With `slim`, `decode_as_with`, `probe_size` and `decode_tiff_page` read only PNG, JPEG, JPEG 2000, PCX, GIF and BMP, `encode` writes only PNG and JPEG, `caps` says so, and the GIF and BMP decoders are built directly instead of through `image::ImageReader`, which links every format.
+That leaves the other codecs out of the wasm module (about 2 MB). Omnitext converts any other picture to PNG or JPEG before it reaches the engine.
+The manifest spells out the workspace values (version, edition, licence, dependency revisions) of that revision. When the craft-libs pin moves, copy the new crate over this one and reapply the `slim` hunks (`git log -p -- vendor/craft-image-codecs`).
+
 ## Window-stack provenance after the egui 0.37 migration
 
 The checked-in, resolved Cargo graph pins `winit` to storytold/winit
