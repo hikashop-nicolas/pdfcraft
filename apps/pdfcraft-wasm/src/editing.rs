@@ -527,6 +527,7 @@ impl Document {
                         underline: None,
                         char_spacing: None,
                         scale: None,
+                        rise: None,
                     });
                 }
                 let bytes = font.as_deref().map(|f| face_of(&self.faces, f).map(|f| f.bytes)).transpose()?;

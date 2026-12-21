@@ -112,7 +112,7 @@ fn header_footer_id(digest: u64, serial: u64) -> String {
 fn settings_digest(settings: &pdfcraft_engine::HeaderFooter) -> u64 {
     use std::hash::{Hash, Hasher};
     // Every field, so a new one can't be left out.
-    let pdfcraft_engine::HeaderFooter { text, font, font_size, color, underline, margins, start_number, shrink } = settings;
+    let pdfcraft_engine::HeaderFooter { text, font, face, font_size, color, underline, margins, start_number, shrink } = settings;
     let mut h = id_hasher();
     text.hash(&mut h);
     h.write_u8(match font {
@@ -124,6 +124,7 @@ fn settings_digest(settings: &pdfcraft_engine::HeaderFooter) -> u64 {
     for v in std::iter::once(font_size).chain(color).chain(margins) {
         h.write_u64(if *v == 0.0 { 0 } else { v.to_bits() });
     }
+    face.as_ref().map(|f| (&f.name, f.bytes.as_slice())).hash(&mut h);
     underline.hash(&mut h);
     start_number.hash(&mut h);
     shrink.hash(&mut h);

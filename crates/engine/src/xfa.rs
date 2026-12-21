@@ -2850,6 +2850,7 @@ mod tests {
             highlight: false,
             answers: Default::default(),
             relaid: false,
+            instances_removed: &mut Vec::new(),
         };
         let changes = on_open(&mut doc, &tpl, &mut run).unwrap();
         assert_eq!(changes.properties, 1, "{changes:?}");
@@ -3702,6 +3703,7 @@ page1.note.presence = "visible""#);
             highlight: false,
             answers: Default::default(),
             relaid: false,
+            instances_removed: &mut Vec::new(),
         };
         let _ = counts::take();
         let changes = on_open(&mut doc, &tpl, &mut run).unwrap();
