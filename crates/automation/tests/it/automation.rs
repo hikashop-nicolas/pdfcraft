@@ -1052,7 +1052,15 @@ fn explicit_font_and_disjoint_ranges_save_reopen_through_tools() {
     ok(&mut a, "doc_save", json!({"doc":id,"path":"edited.pdf"}));
     let reopened = ok(&mut a, "doc_open", json!({"path":"edited.pdf"}))["doc"].as_u64().unwrap();
     let saved = ok(&mut a, "text_lines", json!({"doc":reopened,"page":1}));
-    assert_eq!(lines, saved);
+    let mut untagged = saved.clone();
+    // saving subsets the embedded face, which tags its name (`ABCDEF+Inter-Regular`)
+    for l in untagged["lines"].as_array_mut().unwrap() {
+        let font = l["font"].as_str().unwrap_or_default();
+        if font.as_bytes().get(6) == Some(&b'+') && font.bytes().take(6).all(|b| b.is_ascii_uppercase()) {
+            l["font"] = json!(font[7..].to_string());
+        }
+    }
+    assert_eq!(lines, untagged);
     assert_eq!(rendered, a.call("page_render", &json!({"doc":reopened,"page":1,"dpi":72})).unwrap());
     let before = saved.clone();
     assert!(a.call("text_edit", &json!({"doc":reopened,"page":1,"paragraph":1,"text":"é test","ranges":[{"range":[1,2],"size":18}]})).is_err());
