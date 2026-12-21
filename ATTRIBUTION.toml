@@ -1989,6 +1989,8 @@ licence_file = "LICENSE-MIT"
 kind = "image"
 usage = "DCT redaction test (crates/redact/src/tests.rs): a CMYK JPEG declared /DeviceRGB is removed, not cleared"
 sha256 = "ee688af975e1a9c1c445468887351bea1df2429049c43cdaac7a28aae00b6757"
+
+[[asset]]
 path = "crates/engine/tests/data/xfa-saved-numbered-by-container.pdf"
 title = "Dynamic XFA test form saved by PdfCraft 0.23.1 (two same-named subforms in unnamed subforms)"
 author = "PdfCraft contributors"
