@@ -444,6 +444,12 @@ fn has_active_node(n: &FormNode, som: &str, depth: usize) -> bool {
     depth <= 64 && n.presence != "inactive" && (n.som == som || n.children.iter().any(|c| has_active_node(c, som, depth + 1)))
 }
 
+/// Whether a script asks where objects were laid out (`xfa.layout.h(this)`, `$layout.page(…)`, `pageContent(…)`): only those
+/// lay the form out for it (a `relayout()` or a page count doesn't).
+fn asks_where(script: &str) -> bool {
+    ["layout.x(", "layout.y(", "layout.w(", "layout.h(", "layout.page(", "pageSpan(", "pageContent("].iter().any(|call| script.contains(call))
+}
+
 /// One past the highest number a live object named `name` has in the container at
 /// `parent_som` (0 with none): how many data nodes of that name hold everything shown, an
 /// instance taking the data node of its number. The container's content includes what its
@@ -679,6 +685,9 @@ struct Runner<'a, 'b> {
     pending_bytes: usize,
     /// Every script object of the template, read the first time a script needs it.
     object_index: Option<pdfcraft_xfa::ScriptObjectIndex>,
+    /// Where the form's objects were laid out as `js_root` holds the form, for the scripts that ask (`xfa.layout`): worked out
+    /// for the first of them, dropped with `js_root`.
+    boxes: Option<Arc<Vec<pdfcraft_js::xfa::XfaBox>>>,
     /// The script engine for this event: one thread for all its scripts, each run in a fresh
     /// context on the form as it is then (`cached`, kept up to date in place for values and
     /// rebuilt when the structure changed).
@@ -738,6 +747,7 @@ impl<'a, 'b> Runner<'a, 'b> {
             pending_props: Vec::new(),
             pending_bytes: 0,
             object_index: None,
+            boxes: None,
             session: None,
             changes: Changes::default(),
             numbered: HashSet::new(),
@@ -805,6 +815,38 @@ impl<'a, 'b> Runner<'a, 'b> {
             value: value.to_string(),
             copied,
         });
+    }
+
+    /// Where the form's objects are laid out as it is now: laid out here once, until the form changes.
+    fn layout_boxes(&mut self) -> Arc<Vec<pdfcraft_js::xfa::XfaBox>> {
+        if let Some(b) = &self.boxes {
+            return Arc::clone(b);
+        }
+        let laid = pdfcraft_xfa::apply_overrides(self.tpl, &self.ov);
+        // a form that doesn't lay out answers 0 and the current page, as before
+        let boxes: Vec<pdfcraft_js::xfa::XfaBox> = match pdfcraft_xfa::layout_with_overrides(&laid, self.data.as_ref(), &self.ov) {
+            Ok(form) => form
+                .pages
+                .iter()
+                .enumerate()
+                .flat_map(|(page, p)| {
+                    p.boxes.iter().map(move |b| pdfcraft_js::xfa::XfaBox {
+                        som: b.som.clone(),
+                        class: b.class.to_string(),
+                        page,
+                        x: b.rect.x,
+                        y: b.rect.y,
+                        w: b.rect.w,
+                        h: b.rect.h,
+                        master: b.master,
+                    })
+                })
+                .collect(),
+            Err(_) => Vec::new(),
+        };
+        let boxes = Arc::new(boxes);
+        self.boxes = Some(Arc::clone(&boxes));
+        boxes
     }
 
     /// The script engine for this event. Its scripts ask the template which SOM paths name an
@@ -1507,6 +1549,8 @@ impl<'a, 'b> Runner<'a, 'b> {
                 self.pending_bytes = 0;
                 #[cfg(test)]
                 counts::bump(&counts::SNAPSHOTS);
+                // the form changed since the boxes were worked out
+                self.boxes = None;
                 let mut r = to_js(&self.live().root, tpl);
                 mark_changed(&mut r, &self.ov, 0);
                 let r = Arc::new(r);
@@ -1525,6 +1569,8 @@ impl<'a, 'b> Runner<'a, 'b> {
                 .map(|o| pdfcraft_js::xfa::ScriptObjectCode { name: o.name, som: o.som, text: o.text, bare: o.bare, unnamed: o.unnamed })
                 .collect()
         };
+        // laid out only for the scripts that ask where things are, not for each one
+        let layout = if !ev.formcalc && asks_where(&ev.script) { self.layout_boxes() } else { Default::default() };
         let script = Script {
             objects,
             source: ev.script.clone(),
@@ -1534,6 +1580,7 @@ impl<'a, 'b> Runner<'a, 'b> {
             limits: limits_for(&ev.activity),
             timeout: timeout_for(&ev.activity).saturating_mul(self.run.time_scale),
             props: self.pending_props.clone(),
+            layout,
         };
         let o = self.session().run(script);
         if o.abandoned {
