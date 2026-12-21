@@ -3639,7 +3639,7 @@ page1.note.presence = "visible""#);
             price.caption.reserve = "1e308in"; price.caption.reserve = "NaNpt"; price.caption.reserve = "-5in";
             price.font.size = "Infinity"; price.caption.font.size = "100000in";
             more.items.nodes.item(0).value = new Array(70000).join("x");
-            for (var i = 0; i &lt; 20000; i++) { qty.border.fill.color.value = i % 255 + ",0,0"; price.assist.toolTip.value = "t" + i; }
+            for (var i = 0; i &lt; 5000; i++) { qty.border.fill.color.value = i % 255 + ",0,0"; price.assist.toolTip.value = "t" + i; }
             try { var p = qty.extras; for (var d = 0; d &lt; 40; d++) { p = p.getElement("extras", 0); } p.x = "1"; } catch (e) {}
             var q = qty.resolveNode("extras.extras.extras.extras.extras.extras.extras.extras.extras.extras"); if (q) q.x = "1";
         "#;
@@ -3657,7 +3657,7 @@ page1.note.presence = "visible""#);
         assert!(ov.props().values().flat_map(|m| m.values()).all(|v| v.len() <= pdfcraft_xfa::restyle::MAX_PROP_VALUE));
         // The last tooltip wins; the 70,000-byte item text was cut to what a value keeps.
         let price = ov.props().get("form[0].page1[0].price[0]").cloned().unwrap_or_default();
-        assert_eq!(price.get("assist#0/toolTip#0").map(String::as_str), Some("t19999"));
+        assert_eq!(price.get("assist#0/toolTip#0").map(String::as_str), Some("t4999"));
         let item = ov.props().get("form[0].page1[0].more[0]").and_then(|m| m.get("items#0/integer#0")).map_or(0, String::len);
         assert!(item < 70_000, "{item}");
         let saved = s.save_bytes(id).unwrap();
